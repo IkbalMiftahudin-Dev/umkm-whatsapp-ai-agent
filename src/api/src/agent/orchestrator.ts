@@ -7,6 +7,7 @@ import { createWhatsAppAdapter } from '../whatsapp/factory.js';
 import type { DownloadedMedia, WhatsAppAdapter } from '../whatsapp/types.js';
 import { runAgentLlm, type RunAgentLlmFn } from './llm-runner.js';
 import { buildCustomerSystemPrompt, buildOwnerSystemPrompt } from './prompts.js';
+import { createUmkmToolsForContext } from './tools/index.js';
 
 export type TenantByIdResolver = (tenantId: string) => Promise<Tenant | null>;
 
@@ -16,6 +17,7 @@ export interface ToolRegistryContext {
   sessionId: string;
   senderPhone: string;
   senderName?: string;
+  adapter?: WhatsAppAdapter;
 }
 
 export type ToolFactoryFn = (ctx: ToolRegistryContext) => Record<string, CoreTool>;
@@ -68,8 +70,13 @@ export class AgentOrchestrator {
     this.memoryStore = deps.memoryStore ?? new SupabaseChatMemoryStore();
     this.getAdapter = deps.getAdapter ?? ((provider) => createWhatsAppAdapter(provider));
     this.runLlm = deps.runLlm ?? runAgentLlm;
-    // Tahap 4 will inject Customer & Owner tool sets bound with server-side tenant_id
-    this.getToolsForContext = deps.getToolsForContext ?? (() => ({}));
+    this.getToolsForContext =
+      deps.getToolsForContext ??
+      ((ctx) =>
+        createUmkmToolsForContext(ctx, {
+          memoryStore: this.memoryStore,
+          now: this.now,
+        }));
     this.historyLimit = deps.historyLimit ?? 10;
     this.now = deps.now ?? (() => new Date());
   }
@@ -149,6 +156,7 @@ export class AgentOrchestrator {
       sessionId: session.id,
       senderPhone: batch.senderPhone,
       senderName: batch.senderName,
+      adapter,
     });
 
     // 7. Invoke Gemini 2.5 Flash via Vercel AI SDK
