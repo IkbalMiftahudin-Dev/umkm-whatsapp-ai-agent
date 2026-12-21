@@ -4,6 +4,9 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { API_BASE_URL } from '@/lib/api';
+import { getHonoApp } from '@/lib/hono-handler';
+
+export const dynamic = 'force-dynamic';
 
 interface ApiHealthResponse {
   status: 'ok' | 'degraded';
@@ -30,18 +33,29 @@ interface OverviewResponse {
   };
 }
 
+async function fetchJson<T>(path: string): Promise<T> {
+  if (API_BASE_URL) {
+    const res = await fetch(`${API_BASE_URL}${path}`, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return (await res.json()) as T;
+  }
+
+  // Unified Vercel / Next.js mode: invoke embedded Hono app directly on the server
+  const res = await getHonoApp().request(path);
+  const body = (await res.json()) as T;
+  if (!res.ok && path !== '/health') {
+    throw new Error(`HTTP ${res.status}`);
+  }
+  return body;
+}
+
 async function fetchServerData() {
   const [healthRes, overviewRes] = await Promise.allSettled([
-    fetch(`${API_BASE_URL}/health`, { cache: 'no-store', signal: AbortSignal.timeout(3000) }).then(
-      (r) => r.json() as Promise<ApiHealthResponse>,
-    ),
-    fetch(`${API_BASE_URL}/api/admin/overview`, {
-      cache: 'no-store',
-      signal: AbortSignal.timeout(3000),
-    }).then(async (r) => {
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      return (await r.json()) as OverviewResponse;
-    }),
+    fetchJson<ApiHealthResponse>('/health'),
+    fetchJson<OverviewResponse>('/api/admin/overview'),
   ]);
 
   return {
@@ -158,12 +172,12 @@ export default async function HomePage() {
         <Card>
           <CardHeader>
             <CardTitle>Backend API Belum Terjangkau</CardTitle>
-            <CardDescription>Target: {API_BASE_URL}</CardDescription>
+            <CardDescription>Target: {API_BASE_URL || 'Embedded Hono API'}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 text-sm text-muted-foreground">
             <p>
-              Jalankan <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono">npm run dev:api</code>{' '}
-              di terminal lalu muat ulang halaman ini untuk menampilkan data live dari Supabase.
+              Pastikan environment variables Supabase &amp; Redis sudah terisi lalu muat ulang
+              halaman ini.
             </p>
             <Button asChild variant="outline" size="sm">
               <Link href="/">Muat Ulang</Link>
