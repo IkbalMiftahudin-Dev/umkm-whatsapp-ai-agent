@@ -18,6 +18,7 @@ const envSchema = z.object({
   REDIS_URL: z.string().min(1).default('redis://localhost:6379'),
 
   GEMINI_API_KEY: z.string().min(1).optional(),
+  GEMINI_MODEL: z.string().min(1).default('gemini-3.5-flash-lite'),
 
   WA_PROVIDER: z.enum(['waha', 'meta_cloud']).default('waha'),
   WAHA_BASE_URL: z.string().url().optional(),
