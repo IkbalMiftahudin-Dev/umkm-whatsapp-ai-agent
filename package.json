@@ -1,0 +1,20 @@
+{
+  "name": "ai-agent-umkm-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "src/shared",
+    "src/api",
+    "src/web"
+  ],
+  "scripts": {
+    "dev:api": "npm run dev --workspace=@umkm/api",
+    "dev:web": "npm run dev --workspace=@umkm/web",
+    "typecheck": "npm run typecheck --workspace=@umkm/shared && npm run typecheck --workspace=@umkm/api && npm run typecheck --workspace=@umkm/web",
+    "test": "npm run test --workspace=@umkm/shared && npm run test --workspace=@umkm/api"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.2",
+    "vitest": "^3.1.1"
+  }
+}
