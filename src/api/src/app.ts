@@ -2,11 +2,13 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { env } from './config/env.js';
 import { pingRedis } from './lib/redis.js';
+import { createAdminRoutes, type AdminRouterDependencies } from './routes/admin.js';
 import { createWebhookRoutes, type WebhookRouterDependencies } from './routes/webhook.js';
 
 export interface AppDependencies {
   checkRedis?: typeof pingRedis;
   webhook?: WebhookRouterDependencies;
+  admin?: AdminRouterDependencies;
 }
 
 export function createApp(deps: AppDependencies = {}) {
@@ -42,6 +44,7 @@ export function createApp(deps: AppDependencies = {}) {
   });
 
   app.route('/webhook', createWebhookRoutes(deps.webhook));
+  app.route('/api/admin', createAdminRoutes(deps.admin));
 
   return app;
 }
