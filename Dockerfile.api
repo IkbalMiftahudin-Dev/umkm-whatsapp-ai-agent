@@ -1,0 +1,20 @@
+# Dockerfile.api — Production container for @umkm/api (Hono + Node.js)
+FROM node:22-alpine AS base
+WORKDIR /app
+
+COPY package.json package-lock.json tsconfig.base.json ./
+COPY src/shared/package.json ./src/shared/
+COPY src/api/package.json ./src/api/
+COPY src/web/package.json ./src/web/
+
+RUN npm ci --workspace=@umkm/shared --workspace=@umkm/api
+
+COPY src/shared ./src/shared
+COPY src/api ./src/api
+
+ENV NODE_ENV=production
+ENV PORT=3002
+EXPOSE 3002
+
+WORKDIR /app/src/api
+CMD ["node", "../../node_modules/tsx/dist/cli.mjs", "src/index.ts"]

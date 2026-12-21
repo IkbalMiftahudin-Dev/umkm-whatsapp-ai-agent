@@ -1,7 +1,9 @@
 import { normalizeWhatsAppPhone, type Tenant } from '@umkm/shared';
 import { Hono } from 'hono';
 import { z } from 'zod';
+import { AgentOrchestrator } from '../agent/orchestrator.js';
 import { getSupabaseAdmin } from '../lib/supabase.js';
+import type { WhatsAppAdapter } from '../whatsapp/types.js';
 
 export type AdminTenantResolver = () => Promise<Tenant | null>;
 
@@ -58,6 +60,12 @@ const createWhitelistSchema = z.object({
 
 const updateHandoverSchema = z.object({
   is_human_handover: z.boolean(),
+});
+
+const simulatorChatSchema = z.object({
+  sender_phone: z.string().trim().min(6),
+  sender_name: z.string().trim().max(100).optional(),
+  message: z.string().trim().min(1).max(2000),
 });
 
 async function defaultResolveActiveTenant(): Promise<Tenant | null> {
@@ -570,6 +578,85 @@ export function createAdminRoutes(deps: AdminRouterDependencies = {}) {
       return c.json({ data });
     } catch (err) {
       return c.json({ error: err instanceof Error ? err.message : 'Error' }, 500);
+    }
+  });
+
+  // ---------------------------------------------------------------------------
+  // 6. Live E2E Chat Simulator (runs real AgentOrchestrator + Tools + Supabase)
+  // ---------------------------------------------------------------------------
+  router.post('/simulator/chat', async (c) => {
+    try {
+      const tenant = await requireTenant();
+      const parsed = simulatorChatSchema.safeParse(await c.req.json());
+      if (!parsed.success) {
+        return c.json({ error: 'Payload simulator tidak valid', issues: parsed.error.issues }, 400);
+      }
+
+      let senderPhone: string;
+      try {
+        senderPhone = normalizeWhatsAppPhone(parsed.data.sender_phone);
+      } catch (phoneErr) {
+        return c.json(
+          { error: phoneErr instanceof Error ? phoneErr.message : 'Nomor WA tidak valid' },
+          400,
+        );
+      }
+
+      const capturedReplies: Array<{
+        type: 'text' | 'image';
+        toPhone: string;
+        text?: string;
+        imageUrl?: string;
+        caption?: string;
+      }> = [];
+
+      const captureAdapter: WhatsAppAdapter = {
+        provider: 'waha',
+        parseWebhook: () => [],
+        sendText: async (params) => {
+          capturedReplies.push({ type: 'text', toPhone: params.toPhone, text: params.text });
+        },
+        sendImage: async (params) => {
+          capturedReplies.push({
+            type: 'image',
+            toPhone: params.toPhone,
+            imageUrl: params.imageUrl,
+            caption: params.caption,
+          });
+        },
+        downloadMedia: async () => ({
+          buffer: Buffer.alloc(0),
+          mimeType: 'image/jpeg',
+          sizeBytes: 0,
+        }),
+      };
+
+      const orchestrator = new AgentOrchestrator({
+        resolveTenantById: async () => tenant,
+        getAdapter: () => captureAdapter,
+      });
+
+      const outcome = await orchestrator.handleDebouncedBatch({
+        tenantId: tenant.id,
+        provider: 'waha',
+        senderPhone,
+        senderName: parsed.data.sender_name,
+        combinedText: parsed.data.message,
+        messages: [],
+        mediaItems: [],
+      });
+
+      return c.json({
+        status: outcome.status,
+        mode: outcome.mode ?? null,
+        sender_phone: senderPhone,
+        replies: capturedReplies,
+      });
+    } catch (err) {
+      return c.json(
+        { error: err instanceof Error ? err.message : 'Gagal menjalankan simulator AI' },
+        500,
+      );
     }
   });
 

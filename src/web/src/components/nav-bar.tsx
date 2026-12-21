@@ -10,6 +10,7 @@ const NAV_ITEMS = [
   { href: '/buku-kas', label: 'Buku Kas' },
   { href: '/pesanan', label: 'Pesanan' },
   { href: '/pengaturan', label: 'Pengaturan & Handover' },
+  { href: '/simulator', label: 'Simulator Chat' },
 ];
 
 export function NavBar() {
