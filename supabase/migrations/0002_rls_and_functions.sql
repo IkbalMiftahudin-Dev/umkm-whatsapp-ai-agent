@@ -126,3 +126,13 @@ BEGIN
     END IF;
 END;
 $$;
+
+-- ============================================================================
+-- 5. Role Privileges for Supabase API Roles (service_role & authenticated)
+-- ============================================================================
+GRANT USAGE ON SCHEMA public TO authenticated, service_role;
+GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO authenticated;
+GRANT EXECUTE ON FUNCTION public.current_tenant_id() TO authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.decrement_product_stock(UUID, UUID, INTEGER) TO authenticated, service_role;
+
