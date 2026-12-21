@@ -2,9 +2,11 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { env } from './config/env.js';
 import { pingRedis } from './lib/redis.js';
+import { createWebhookRoutes, type WebhookRouterDependencies } from './routes/webhook.js';
 
 export interface AppDependencies {
   checkRedis?: typeof pingRedis;
+  webhook?: WebhookRouterDependencies;
 }
 
 export function createApp(deps: AppDependencies = {}) {
@@ -38,6 +40,8 @@ export function createApp(deps: AppDependencies = {}) {
       redisCheck.ok ? 200 : 503,
     );
   });
+
+  app.route('/webhook', createWebhookRoutes(deps.webhook));
 
   return app;
 }
