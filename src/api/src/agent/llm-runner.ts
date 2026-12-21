@@ -12,7 +12,7 @@ import type { ChatMessage } from '@umkm/shared';
 import { env } from '../config/env.js';
 import type { DownloadedMedia } from '../whatsapp/types.js';
 
-export const DEFAULT_GEMINI_MODEL_ID = 'gemini-2.5-flash';
+export const DEFAULT_GEMINI_MODEL_ID = 'gemini-3.5-flash-lite';
 
 export interface RunAgentLlmParams {
   system: string;
@@ -31,12 +31,15 @@ export interface RunAgentLlmResult {
 
 export type RunAgentLlmFn = (params: RunAgentLlmParams) => Promise<RunAgentLlmResult>;
 
-export function createGeminiModel(apiKey: string | undefined = env.GEMINI_API_KEY): LanguageModelV1 {
+export function createGeminiModel(
+  apiKey: string | undefined = env.GEMINI_API_KEY,
+  modelId: string = env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL_ID,
+): LanguageModelV1 {
   if (!apiKey) {
     throw new Error('GEMINI_API_KEY wajib dikonfigurasi di environment variables.');
   }
   const google = createGoogleGenerativeAI({ apiKey });
-  return google(DEFAULT_GEMINI_MODEL_ID);
+  return google(modelId);
 }
 
 /**
