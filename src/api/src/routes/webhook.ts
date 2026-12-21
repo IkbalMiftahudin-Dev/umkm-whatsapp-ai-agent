@@ -1,5 +1,6 @@
-import type { NormalizedInboundMessage } from '@umkm/shared';
+import type { DebouncedMessageBatch, NormalizedInboundMessage } from '@umkm/shared';
 import { Hono } from 'hono';
+import { AgentOrchestrator } from '../agent/orchestrator.js';
 import { env } from '../config/env.js';
 import { redis } from '../lib/redis.js';
 import { resolveTenantByReceiver, type TenantResolver } from '../services/tenant-resolver.js';
@@ -22,6 +23,8 @@ export interface WebhookRouterDependencies {
   resolveTenant?: TenantResolver;
   idempotencyStore?: IdempotencyStore;
   debouncer?: MessageDebouncer;
+  orchestrator?: AgentOrchestrator;
+  onBatchReady?: (batch: DebouncedMessageBatch) => Promise<void> | void;
 }
 
 export function createWebhookRoutes(deps: WebhookRouterDependencies = {}) {
@@ -47,17 +50,24 @@ export function createWebhookRoutes(deps: WebhookRouterDependencies = {}) {
 
   const resolveTenant = deps.resolveTenant ?? resolveTenantByReceiver;
   const idempotencyStore = deps.idempotencyStore ?? new RedisIdempotencyStore(redis);
+  const orchestrator =
+    deps.orchestrator ??
+    new AgentOrchestrator({
+      getAdapter: (provider) => (provider === 'meta_cloud' ? metaAdapter : wahaAdapter),
+    });
+
+  const onBatchReady =
+    deps.onBatchReady ??
+    (async (batch) => {
+      await orchestrator.handleDebouncedBatch(batch);
+    });
+
   const debouncer =
     deps.debouncer ??
     new MessageDebouncer({
       store: new RedisDebounceStore(redis),
       windowMs: 3500,
-      onBatchReady: async (batch) => {
-        // Placeholder hook — Tahap 3 (Role Router & AI Agent) will plug in here
-        console.log(
-          `[Webhook] Debounced batch ready (tenant=${batch.tenantId}, sender=${batch.senderPhone}, messages=${batch.messages.length})`,
-        );
-      },
+      onBatchReady,
     });
 
   async function ingestMessages(messages: NormalizedInboundMessage[]): Promise<void> {
