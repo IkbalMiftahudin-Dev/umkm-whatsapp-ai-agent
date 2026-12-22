@@ -1,12 +1,13 @@
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import {
   generateText,
-  type CoreMessage,
-  type CoreTool,
+  stepCountIs,
   type FilePart,
   type ImagePart,
-  type LanguageModelV1,
+  type LanguageModel,
+  type ModelMessage,
   type TextPart,
+  type ToolSet,
 } from 'ai';
 import type { ChatMessage } from '@umkm/shared';
 import { env } from '../config/env.js';
@@ -19,9 +20,9 @@ export interface RunAgentLlmParams {
   historyMessages: ChatMessage[];
   currentUserText: string;
   downloadedMedia?: DownloadedMedia[];
-  tools?: Record<string, CoreTool>;
+  tools?: ToolSet;
   maxSteps?: number;
-  model?: LanguageModelV1;
+  model?: LanguageModel;
 }
 
 export interface RunAgentLlmResult {
@@ -34,7 +35,7 @@ export type RunAgentLlmFn = (params: RunAgentLlmParams) => Promise<RunAgentLlmRe
 export function createGeminiModel(
   apiKey: string | undefined = env.GEMINI_API_KEY,
   modelId: string = env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL_ID,
-): LanguageModelV1 {
+): LanguageModel {
   if (!apiKey) {
     throw new Error('GEMINI_API_KEY wajib dikonfigurasi di environment variables.');
   }
@@ -43,11 +44,11 @@ export function createGeminiModel(
 }
 
 /**
- * Converts persisted `chat_messages` into Vercel AI SDK `CoreMessage[]`.
+ * Converts persisted `chat_messages` into Vercel AI SDK `ModelMessage[]`.
  * Only user and assistant messages are replayed into conversational memory.
  */
-export function mapHistoryToCoreMessages(history: ChatMessage[]): CoreMessage[] {
-  const result: CoreMessage[] = [];
+export function mapHistoryToCoreMessages(history: ChatMessage[]): ModelMessage[] {
+  const result: ModelMessage[] = [];
   for (const msg of history) {
     if (msg.sender_type === 'user') {
       result.push({ role: 'user', content: msg.content });
@@ -60,7 +61,7 @@ export function mapHistoryToCoreMessages(history: ChatMessage[]): CoreMessage[] 
 
 /**
  * Builds multimodal user content parts (text + images + audio voice notes)
- * compatible with Gemini 2.5 Flash via Vercel AI SDK.
+ * compatible with Gemini multimodal models via Vercel AI SDK.
  */
 export function buildMultimodalUserParts(
   text: string,
@@ -82,13 +83,13 @@ export function buildMultimodalUserParts(
       parts.push({
         type: 'image',
         image: media.buffer,
-        mimeType: media.mimeType,
+        mediaType: media.mimeType,
       });
     } else if (media.mimeType.startsWith('audio/')) {
       parts.push({
         type: 'file',
         data: media.buffer,
-        mimeType: media.mimeType,
+        mediaType: media.mimeType,
       });
     }
   }
@@ -101,7 +102,7 @@ export async function runAgentLlm(params: RunAgentLlmParams): Promise<RunAgentLl
   const history = mapHistoryToCoreMessages(params.historyMessages);
   const media = params.downloadedMedia ?? [];
 
-  const currentUserMessage: CoreMessage =
+  const currentUserMessage: ModelMessage =
     media.length > 0
       ? {
           role: 'user',
@@ -112,14 +113,19 @@ export async function runAgentLlm(params: RunAgentLlmParams): Promise<RunAgentLl
           content: params.currentUserText,
         };
 
-  const messages: CoreMessage[] = [...history, currentUserMessage];
+  const messages: ModelMessage[] = [...history, currentUserMessage];
 
   const hasTools = params.tools && Object.keys(params.tools).length > 0;
   const response = await generateText({
     model,
     system: params.system,
     messages,
-    ...(hasTools ? { tools: params.tools, maxSteps: params.maxSteps ?? 5 } : {}),
+    ...(hasTools
+      ? {
+          tools: params.tools,
+          stopWhen: stepCountIs(params.maxSteps ?? 5),
+        }
+      : {}),
   });
 
   const replyText =

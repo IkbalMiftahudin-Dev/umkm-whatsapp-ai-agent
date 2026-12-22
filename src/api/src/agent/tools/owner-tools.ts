@@ -23,7 +23,7 @@ export function createOwnerTools(ctx: ToolRegistryContext, deps: OwnerToolDepend
   const draft_cash_transaction = tool({
     description:
       'Mencatat draft pemasukan (IN) atau pengeluaran (OUT) kas dari teks, voice note, atau foto struk. Selalu masuk status draft sampai pemilik mengonfirmasi.',
-    parameters: z.object({
+    inputSchema: z.object({
       type: z.enum(['IN', 'OUT']).describe('IN untuk pemasukan kas, OUT untuk pengeluaran kas.'),
       amount_idr: z
         .number()
@@ -81,7 +81,7 @@ export function createOwnerTools(ctx: ToolRegistryContext, deps: OwnerToolDepend
   const resolve_draft_transaction = tool({
     description:
       'Menyetujui (confirm) atau membatalkan (void) draft transaksi kas setelah pemilik memberikan konfirmasi eksplisit.',
-    parameters: z.object({
+    inputSchema: z.object({
       transaction_id: z.string().uuid().describe('UUID transaksi draft yang akan diproses.'),
       action: z.enum(['confirm', 'void']).describe('confirm untuk simpan permanen, void untuk batalkan.'),
     }),
@@ -110,7 +110,7 @@ export function createOwnerTools(ctx: ToolRegistryContext, deps: OwnerToolDepend
 
   const update_product_stock = tool({
     description: 'Menambah, mengurangi, atau mengatur ulang jumlah stok produk di katalog toko.',
-    parameters: z.object({
+    inputSchema: z.object({
       product_keyword: z.string().min(1).describe('Nama atau SKU produk yang ingin diubah stoknya.'),
       operation: z.enum(['add', 'subtract', 'set']),
       quantity: z.number().int().min(0).describe('Jumlah stok (>= 0).'),
@@ -196,7 +196,7 @@ export function createOwnerTools(ctx: ToolRegistryContext, deps: OwnerToolDepend
   const get_financial_summary = tool({
     description:
       'Mengambil ringkasan total pemasukan, pengeluaran, dan laba bersih HANYA dari transaksi berstatus confirmed dalam rentang tanggal tertentu.',
-    parameters: z.object({
+    inputSchema: z.object({
       start_date: z.string().regex(ISO_DATE_REGEX, 'Format tanggal wajib YYYY-MM-DD'),
       end_date: z.string().regex(ISO_DATE_REGEX, 'Format tanggal wajib YYYY-MM-DD'),
     }),

@@ -247,7 +247,7 @@ describe('UMKM Tool Factory — Security & Role Separation', () => {
 
     // Verify no tool schema accepts `tenant_id`
     for (const t of [...Object.values(customerTools), ...Object.values(ownerTools)]) {
-      const shape = (t.parameters as { shape?: Record<string, unknown> }).shape ?? {};
+      const shape = (t.inputSchema as { shape?: Record<string, unknown> }).shape ?? {};
       expect(shape).not.toHaveProperty('tenant_id');
     }
   });
@@ -277,7 +277,7 @@ describe('Customer Agent Tools', () => {
           { product_id: PROD_AMERICANO_ID, quantity: 1 },
         ],
       },
-      { toolCallId: 'tc1', messages: [] },
+      { toolCallId: 'tc1', messages: [], context: undefined },
     )) as { success: boolean; total_amount_idr: number; qris_sent: boolean };
 
     expect(res.success).toBe(true);
@@ -305,7 +305,7 @@ describe('Customer Agent Tools', () => {
           { product_id: PROD_AMERICANO_ID, quantity: 99 }, // fails (only 2 in stock)
         ],
       },
-      { toolCallId: 'tc2', messages: [] },
+      { toolCallId: 'tc2', messages: [], context: undefined },
     )) as { success: boolean; error: string };
 
     expect(res.success).toBe(false);
@@ -326,7 +326,7 @@ describe('Customer Agent Tools', () => {
 
     const res = (await tools.escalate_to_human!.execute!(
       { reason: 'Pelanggan komplain kopi tumpah', urgency: 'high' },
-      { toolCallId: 'tc3', messages: [] },
+      { toolCallId: 'tc3', messages: [], context: undefined },
     )) as { success: boolean; is_human_handover: boolean; owners_notified: number };
 
     expect(res.success).toBe(true);
@@ -356,7 +356,7 @@ describe('Owner Agent Tools', () => {
         payment_method: 'QRIS',
         description: 'Penjualan shift pagi',
       },
-      { toolCallId: 'tc4', messages: [] },
+      { toolCallId: 'tc4', messages: [], context: undefined },
     )) as { transaction_id: string; status: string };
 
     const outDraft = (await tools.draft_cash_transaction!.execute!(
@@ -367,7 +367,7 @@ describe('Owner Agent Tools', () => {
         payment_method: 'TUNAI',
         description: 'Beli susu segar',
       },
-      { toolCallId: 'tc5', messages: [] },
+      { toolCallId: 'tc5', messages: [], context: undefined },
     )) as { transaction_id: string; status: string };
 
     expect(inDraft.status).toBe('draft');
@@ -376,7 +376,7 @@ describe('Owner Agent Tools', () => {
     // Before confirmation: summary must show 0
     const beforeSummary = (await tools.get_financial_summary!.execute!(
       { start_date: '2026-12-21', end_date: '2026-12-21' },
-      { toolCallId: 'tc6', messages: [] },
+      { toolCallId: 'tc6', messages: [], context: undefined },
     )) as { transaction_count: number; net_profit_idr: number };
 
     expect(beforeSummary.transaction_count).toBe(0);
@@ -385,17 +385,17 @@ describe('Owner Agent Tools', () => {
     // Confirm both drafts
     await tools.resolve_draft_transaction!.execute!(
       { transaction_id: inDraft.transaction_id, action: 'confirm' },
-      { toolCallId: 'tc7', messages: [] },
+      { toolCallId: 'tc7', messages: [], context: undefined },
     );
     await tools.resolve_draft_transaction!.execute!(
       { transaction_id: outDraft.transaction_id, action: 'confirm' },
-      { toolCallId: 'tc8', messages: [] },
+      { toolCallId: 'tc8', messages: [], context: undefined },
     );
 
     // After confirmation: summary reflects 150,000 IN - 40,000 OUT = 110,000 net profit
     const afterSummary = (await tools.get_financial_summary!.execute!(
       { start_date: '2026-12-21', end_date: '2026-12-21' },
-      { toolCallId: 'tc9', messages: [] },
+      { toolCallId: 'tc9', messages: [], context: undefined },
     )) as {
       transaction_count: number;
       total_in_idr: number;
@@ -420,7 +420,7 @@ describe('Owner Agent Tools', () => {
 
     const addRes = (await tools.update_product_stock!.execute!(
       { product_keyword: 'Americano', operation: 'add', quantity: 10 },
-      { toolCallId: 'tc10', messages: [] },
+      { toolCallId: 'tc10', messages: [], context: undefined },
     )) as { success: boolean; remaining_stock: number };
 
     expect(addRes.success).toBe(true);
@@ -428,7 +428,7 @@ describe('Owner Agent Tools', () => {
 
     const failSubtract = (await tools.update_product_stock!.execute!(
       { product_keyword: 'Americano', operation: 'subtract', quantity: 99 },
-      { toolCallId: 'tc11', messages: [] },
+      { toolCallId: 'tc11', messages: [], context: undefined },
     )) as { success: boolean; error: string };
 
     expect(failSubtract.success).toBe(false);
