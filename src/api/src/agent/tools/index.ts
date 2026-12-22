@@ -1,4 +1,4 @@
-import type { CoreTool } from 'ai';
+import type { ToolSet } from 'ai';
 import { SupabaseChatMemoryStore, type ChatMemoryStore } from '../../services/chat-memory.js';
 import { SupabaseUmkmRepository, type UmkmDomainRepository } from '../../services/umkm-repository.js';
 import type { ToolRegistryContext } from '../orchestrator.js';
@@ -19,7 +19,7 @@ export interface UmkmToolFactoryDependencies {
 export function createUmkmToolsForContext(
   ctx: ToolRegistryContext,
   deps: UmkmToolFactoryDependencies = {},
-): Record<string, CoreTool> {
+): ToolSet {
   const repo = deps.repo ?? new SupabaseUmkmRepository();
   const memoryStore = deps.memoryStore ?? new SupabaseChatMemoryStore();
 

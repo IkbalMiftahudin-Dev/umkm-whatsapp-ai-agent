@@ -33,7 +33,7 @@ export function createCustomerTools(ctx: ToolRegistryContext, deps: CustomerTool
   const search_products = tool({
     description:
       'Cari produk di katalog toko untuk mengecek harga resmi, varian, dan stok real-time.',
-    parameters: z.object({
+    inputSchema: z.object({
       keyword: z.string().min(1).describe('Kata kunci nama produk, kategori, atau SKU.'),
       only_in_stock: z.boolean().default(true).describe('Jika true, hanya tampilkan stok > 0.'),
     }),
@@ -69,7 +69,7 @@ export function createCustomerTools(ctx: ToolRegistryContext, deps: CustomerTool
   const create_order_draft = tool({
     description:
       'Membuat pesanan pelanggan. Hanya kirim product_id dan quantity — harga resmi dan total belanja selalu dihitung di server dan stok dikurangi secara atomik.',
-    parameters: z.object({
+    inputSchema: z.object({
       customer_name: z.string().optional().describe('Nama pelanggan jika disebutkan.'),
       items: z
         .array(
@@ -194,7 +194,7 @@ export function createCustomerTools(ctx: ToolRegistryContext, deps: CustomerTool
   const escalate_to_human = tool({
     description:
       'Hentikan balasan AI otomatis dan panggil admin/pemilik toko jika ada komplain, refund, nego ekstrem, atau pertanyaan di luar katalog.',
-    parameters: z.object({
+    inputSchema: z.object({
       reason: z.string().min(3).describe('Ringkasan alasan eskalasi ke admin manusia.'),
       urgency: z.enum(['low', 'medium', 'high']).describe('Tingkat urgensi eskalasi.'),
     }),

@@ -1,4 +1,4 @@
-import type { CoreTool } from 'ai';
+import type { ToolSet } from 'ai';
 import type { DebouncedMessageBatch, Tenant, WhatsAppProvider } from '@umkm/shared';
 import { getSupabaseAdmin } from '../lib/supabase.js';
 import { SupabaseChatMemoryStore, type ChatMemoryStore } from '../services/chat-memory.js';
@@ -20,7 +20,7 @@ export interface ToolRegistryContext {
   adapter?: WhatsAppAdapter;
 }
 
-export type ToolFactoryFn = (ctx: ToolRegistryContext) => Record<string, CoreTool>;
+export type ToolFactoryFn = (ctx: ToolRegistryContext) => ToolSet;
 
 export interface AgentOrchestratorDependencies {
   resolveTenantById?: TenantByIdResolver;
